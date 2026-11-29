@@ -22,7 +22,7 @@ public class OrderPersistence {
     }
 
     Order save(CreateOrderRequest request, List<OrderLineItemResolver.ResolvedLine> lines) {
-        Customer customer = customerRepository.save(new Customer(
+        Customer customer = customerRepository.save(Customer.fromFullName(
                 request.customerFullName(), request.customerAddress(), request.customerPhone()));
         Order order = orderRepository.save(new Order(customer, "new"));
         for (OrderLineItemResolver.ResolvedLine line : lines) {
