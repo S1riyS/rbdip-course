@@ -3,6 +3,7 @@ package com.rbdip.bookstore.order;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,13 +15,10 @@ public class OrderController {
 
     private final OrderService orderService;
     private final OrderRepository orderRepository;
-    private final OrderItemRepository orderItemRepository;
 
-    public OrderController(
-            OrderService orderService, OrderRepository orderRepository, OrderItemRepository orderItemRepository) {
+    public OrderController(OrderService orderService, OrderRepository orderRepository) {
         this.orderService = orderService;
         this.orderRepository = orderRepository;
-        this.orderItemRepository = orderItemRepository;
     }
 
     @PostMapping("/orders")
@@ -31,21 +29,17 @@ public class OrderController {
     }
 
     @GetMapping("/orders")
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> listOrders() {
-        List<Order> orders = orderRepository.findAll();
+        List<Order> orders = orderRepository.findAllListedWithCustomerAndItems();
         return orders.stream()
-                .map(order -> {
-                    // N+1: отдельный запрос на позиции для каждого заказа вместо
-                    // одного JOIN FETCH / batch-запроса. Цель для ЛР4.
-                    List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
-                    return Map.<String, Object>of(
-                            "id", order.getId(),
-                            "customerFullName", order.getCustomerFullName(),
-                            "status", order.getStatus(),
-                            "items", items.stream()
-                                    .map(i -> Map.of("productName", i.getProductName(), "quantity", i.getQuantity()))
-                                    .toList());
-                })
+                .map(order -> Map.<String, Object>of(
+                        "id", order.getId(),
+                        "customerFullName", order.getCustomerFullName(),
+                        "status", order.getStatus(),
+                        "items", order.getItems().stream()
+                                .map(i -> Map.of("productName", i.getProductName(), "quantity", i.getQuantity()))
+                                .toList()))
                 .toList();
     }
 }
